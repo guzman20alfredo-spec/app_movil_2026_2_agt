@@ -1,100 +1,98 @@
 ﻿import 'package:flutter/material.dart';
-import '../models/product_args.dart';
-import '../routes/app_routes.dart';
-import '../widgets/product_card.dart';
-import '../widgets/section_title.dart';
+import '../models/user_profile.dart';
+import '../services/auth_service.dart';
+import 'login_screen.dart';
 
-class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key});
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key, AuthService? authService})
+      : _authService = authService;
+
+  final AuthService? _authService;
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  late final AuthService _authService = widget._authService ?? AuthService();
+  late Future<UserProfile> _profileFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _profileFuture = _authService.getProfile();
+  }
+
+  Future<void> _logout() async {
+    await _authService.logout();
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => LoginScreen(authService: _authService)),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Vilca Market')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const SectionTitle(title: 'Productos de la región'),
-          const SizedBox(height: 8),
-          ProductCard(
-            name: 'Quinua orgánica 1 kg',
-            price: 12.50,
-            onTap: () {
-              Navigator.pushNamed(
-                context,
-                AppRoutes.detail,
-                arguments: const ProductArgs(
-                  name: 'Quinua orgánica 1 kg',
-                  price: 12.50,
-                  description: 'Quinua selecta del altiplano puneño.',
-                ),
-              );
-            },
-          ),
-          ProductCard(
-            name: 'Chuño blanco 500 g',
-            price: 9.00,
-            onTap: () {
-              Navigator.pushNamed(
-                context,
-                AppRoutes.detail,
-                arguments: const ProductArgs(
-                  name: 'Chuño blanco 500 g',
-                  price: 9.00,
-                  description: 'Chuño blanco tradicional de la región Puno.',
-                ),
-              );
-            },
-          ),
-          ProductCard(
-            name: 'Queso paria 250 g',
-            price: 11.00,
-            onTap: () {
-              Navigator.pushNamed(
-                context,
-                AppRoutes.detail,
-                arguments: const ProductArgs(
-                  name: 'Queso paria 250 g',
-                  price: 11.00,
-                  description: 'Queso paria artesanal de excelente calidad.',
-                ),
-              );
-            },
-          ),
-          ProductCard(
-            name: 'Miel de abeja 350 ml',
-            price: 18.00,
-            onTap: () {
-              Navigator.pushNamed(
-                context,
-                AppRoutes.detail,
-                arguments: const ProductArgs(
-                  name: 'Miel de abeja 350 ml',
-                  price: 18.00,
-                  description: 'Miel de abeja 100% pura y natural.',
-                ),
-              );
-            },
+      appBar: AppBar(
+        title: const Text('Perfil institucional'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.logout),
+            tooltip: 'Cerrar sesion',
+            onPressed: _logout,
           ),
         ],
+      ),
+      body: FutureBuilder<UserProfile>(
+        future: _profileFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('${snapshot.error}'),
+                    const SizedBox(height: 12),
+                    ElevatedButton(
+                      onPressed: () {
+                        Navigator.of(context).pushReplacement(
+                          MaterialPageRoute(
+                            builder: (_) => LoginScreen(authService: _authService),
+                          ),
+                        );
+                      },
+                      child: const Text('Volver a iniciar sesion'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          final user = snapshot.data!;
+          return Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Hola, ${user.firstName} ${user.lastName}',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                const SizedBox(height: 8),
+                Text('Correo: ${user.email}'),
+                Text('Usuario: ${user.username}'),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
 }
-// 1) Etiqueta para un icono interactivo sin texto[cite: 7]
-IconButton(
-  tooltip: 'Agregar al carrito', 
-  icon: const Icon(Icons.add_shopping_cart),
-  onPressed: () {},
-),
-
-// 2) Semántica personalizada para un widget propio[cite: 7]
-Semantics(
-  label: 'Precio: 4 soles con 80 céntimos',
-  child: const Text('S/4.80'),
-),
-
-// 3) Excluir un elemento puramente decorativo[cite: 7]
-const ExcludeSemantics(
-  child: Icon(Icons.star, size: 12),
-)

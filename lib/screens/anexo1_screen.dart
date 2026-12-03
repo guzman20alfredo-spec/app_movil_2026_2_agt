@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 class Anexo1Screen extends StatelessWidget {
   const Anexo1Screen({super.key});
@@ -43,7 +43,7 @@ class Anexo1Screen extends StatelessWidget {
               const SizedBox(height: 16),
 
               // Semántica personalizada para un widget propio[cite: 7]
-              const Semantics(
+              Semantics(
                 label: 'Precio: 4 soles con 80 céntimos',
                 child: Text('S/4.80', style: TextStyle(fontSize: 18)),
               ),

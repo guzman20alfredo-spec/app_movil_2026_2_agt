@@ -1,42 +1,33 @@
 ﻿import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'screens/home_screen.dart';
+import 'screens/login_screen.dart';
+import 'services/auth_service.dart';
 
-import 'repositories/post_repository.dart';
-import 'services/post_service.dart';
-import 'viewmodels/posts_viewmodel.dart';
-import 'views/posts_view.dart';
-
-void main() {
-  runApp(
-    ChangeNotifierProvider(
-      create: (_) => PostsViewModel(PostRepository(PostService())),
-      child: const MyApp(),
-    ),
-  );
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final authService = AuthService();
+  final loggedIn = await authService.hasSession();
+  runApp(AccesoPVApp(loggedIn: loggedIn, authService: authService));
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class AccesoPVApp extends StatelessWidget {
+  const AccesoPVApp({
+    super.key,
+    required this.loggedIn,
+    required this.authService,
+  });
+
+  final bool loggedIn;
+  final AuthService authService;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Publicaciones MVVM - Azul',
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.blue,
-          brightness: Brightness.light,
-        ),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Colors.blue,
-          foregroundColor: Colors.white,
-          elevation: 4,
-          shadowColor: Colors.black26,
-        ),
-      ),
-      home: const PostsView(),
+      title: 'Acceso PV',
+      home: loggedIn
+          ? HomeScreen(authService: authService)
+          : LoginScreen(authService: authService),
     );
   }
 }
