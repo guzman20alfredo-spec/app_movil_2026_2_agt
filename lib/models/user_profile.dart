@@ -4,14 +4,7 @@ part 'user_profile.g.dart';
 
 @JsonSerializable()
 class UserProfile {
-  final int id;
-  final String username;
-  final String email;
-  final String firstName;
-  final String lastName;
-  final String? image;
-
-  UserProfile({
+  const UserProfile({
     required this.id,
     required this.username,
     required this.email,
@@ -19,6 +12,13 @@ class UserProfile {
     required this.lastName,
     this.image,
   });
+
+  final int id;
+  final String username;
+  final String email;
+  final String firstName;
+  final String lastName;
+  final String? image;
 
   factory UserProfile.fromJson(Map<String, dynamic> json) =>
       _$UserProfileFromJson(json);

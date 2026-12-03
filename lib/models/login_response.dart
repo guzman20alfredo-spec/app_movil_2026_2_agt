@@ -1,20 +1,10 @@
-import 'package:json_annotation/json_annotation.dart';
+﻿import 'package:json_annotation/json_annotation.dart';
 
 part 'login_response.g.dart';
 
 @JsonSerializable()
 class LoginResponse {
-  final int id;
-  final String username;
-  final String email;
-  final String firstName;
-  final String lastName;
-  final String? gender;
-  final String? image;
-  final String accessToken;
-  final String refreshToken;
-
-  LoginResponse({
+  const LoginResponse({
     required this.id,
     required this.username,
     required this.email,
@@ -25,6 +15,16 @@ class LoginResponse {
     required this.accessToken,
     required this.refreshToken,
   });
+
+  final int id;
+  final String username;
+  final String email;
+  final String firstName;
+  final String lastName;
+  final String? gender;
+  final String? image;
+  final String accessToken;
+  final String refreshToken;
 
   factory LoginResponse.fromJson(Map<String, dynamic> json) =>
       _$LoginResponseFromJson(json);

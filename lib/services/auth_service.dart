@@ -19,8 +19,8 @@ class AuthService {
       : _client = client ?? http.Client(),
         _storage = storage ?? const FlutterSecureStorage();
 
-  static const kAccessToken = 'access_token';
-  static const kRefreshToken = 'refresh_token';
+  static const _kAccessToken = 'access_token';
+  static const _kRefreshToken = 'refresh_token';
   static const _jsonHeaders = {'Content-Type': 'application/json'};
 
   final http.Client _client;
@@ -29,83 +29,111 @@ class AuthService {
   Uri _uri(String path) => Uri.parse('${AppConfig.apiBaseUrl}$path');
 
   Future<LoginResponse> login(String username, String password) async {
-    final res = await _client.post(
+    final response = await _client.post(
       _uri('/auth/login'),
       headers: _jsonHeaders,
       body: jsonEncode({
-        'username': username,
+        'username': username.trim(),
         'password': password,
         'expiresInMins': AppConfig.accessTokenMinutes,
       }),
     );
 
-    final data = jsonDecode(res.body) as Map<String, dynamic>;
-    if (res.statusCode != 200) {
-      throw AuthException(
-        data['message']?.toString() ?? 'Error al iniciar sesion',
-      );
+    final decoded = _decodeJsonMap(response.body);
+    if (response.statusCode != 200) {
+      final msg = decoded['message']?.toString() ?? 'Credenciales invalidas';
+      throw AuthException(msg);
     }
 
-    final loginRes = LoginResponse.fromJson(data);
-    await _storage.write(key: kAccessToken, value: loginRes.accessToken);
-    await _storage.write(key: kRefreshToken, value: loginRes.refreshToken);
-    return loginRes;
+    final loginData = LoginResponse.fromJson(decoded);
+    await _storage.write(key: _kAccessToken, value: loginData.accessToken);
+    await _storage.write(key: _kRefreshToken, value: loginData.refreshToken);
+    return loginData;
   }
 
   Future<bool> hasSession() async {
-    final refresh = await _storage.read(key: kRefreshToken);
-    return refresh != null && refresh.isNotEmpty;
+    final refreshToken = await _storage.read(key: _kRefreshToken);
+    return refreshToken != null && refreshToken.isNotEmpty;
   }
 
-  Future<UserProfile> getProfile({bool retryAfterRefresh = true}) async {
-    final accessToken = await _storage.read(key: kAccessToken);
-    final res = await _client.get(
+  Future<UserProfile> getProfile({bool allowRetry = true}) async {
+    final accessToken = await _storage.read(key: _kAccessToken);
+    if (accessToken == null || accessToken.isEmpty) {
+      final refreshed = allowRetry ? await refreshSession() : false;
+      if (!refreshed) {
+        await logout();
+        throw const AuthException('Sesion expirada. Inicia sesion nuevamente.');
+      }
+      return getProfile(allowRetry: false);
+    }
+
+    final response = await _client.get(
       _uri('/auth/me'),
       headers: {
         ..._jsonHeaders,
-        if (accessToken != null) 'Authorization': 'Bearer $accessToken',
+        'Authorization': 'Bearer $accessToken',
       },
     );
 
-    if (res.statusCode == 200) {
-      return UserProfile.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
-    }
-
-    if ((res.statusCode == 401 || res.statusCode == 403) && retryAfterRefresh) {
+    if ((response.statusCode == 401 || response.statusCode == 403) &&
+        allowRetry) {
       final refreshed = await refreshSession();
       if (refreshed) {
-        return getProfile(retryAfterRefresh: false);
+        return getProfile(allowRetry: false);
       }
       await logout();
       throw const AuthException('Sesion expirada. Inicia sesion nuevamente.');
     }
 
-    throw AuthException('No se pudo obtener el perfil (codigo ${res.statusCode})');
+    final decoded = _decodeJsonMap(response.body);
+    if (response.statusCode != 200) {
+      final msg =
+          decoded['message']?.toString() ?? 'No se pudo obtener el perfil.';
+      throw AuthException(msg);
+    }
+
+    return UserProfile.fromJson(decoded);
   }
 
   Future<bool> refreshSession() async {
-    final refreshToken = await _storage.read(key: kRefreshToken);
-    if (refreshToken == null || refreshToken.isEmpty) return false;
+    final refreshToken = await _storage.read(key: _kRefreshToken);
+    if (refreshToken == null || refreshToken.isEmpty) {
+      return false;
+    }
 
-    final res = await _client.post(
-      _uri('/auth/refresh'),
-      headers: _jsonHeaders,
-      body: jsonEncode({
-        'refreshToken': refreshToken,
-        'expiresInMins': AppConfig.accessTokenMinutes,
-      }),
-    );
+    try {
+      final response = await _client.post(
+        _uri('/auth/refresh'),
+        headers: _jsonHeaders,
+        body: jsonEncode({
+          'refreshToken': refreshToken,
+          'expiresInMins': AppConfig.accessTokenMinutes,
+        }),
+      );
 
-    if (res.statusCode != 200) return false;
+      if (response.statusCode != 200) {
+        return false;
+      }
 
-    final pair = TokenPair.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
-    await _storage.write(key: kAccessToken, value: pair.accessToken);
-    await _storage.write(key: kRefreshToken, value: pair.refreshToken);
-    return true;
+      final decoded = _decodeJsonMap(response.body);
+      final pair = TokenPair.fromJson(decoded);
+      await _storage.write(key: _kAccessToken, value: pair.accessToken);
+      await _storage.write(key: _kRefreshToken, value: pair.refreshToken);
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<void> logout() async {
-    await _storage.delete(key: kAccessToken);
-    await _storage.delete(key: kRefreshToken);
+    await _storage.delete(key: _kAccessToken);
+    await _storage.delete(key: _kRefreshToken);
+  }
+
+  Map<String, dynamic> _decodeJsonMap(String body) {
+    if (body.trim().isEmpty) return <String, dynamic>{};
+    final parsed = jsonDecode(body);
+    if (parsed is Map<String, dynamic>) return parsed;
+    return <String, dynamic>{};
   }
 }

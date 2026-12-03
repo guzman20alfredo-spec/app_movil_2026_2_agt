@@ -14,20 +14,36 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  late final AuthService _authService = widget._authService ?? AuthService();
+  late final AuthService _authService;
   late Future<UserProfile> _profileFuture;
+  bool _isLoggingOut = false;
 
   @override
   void initState() {
     super.initState();
+    _authService = widget._authService ?? AuthService();
     _profileFuture = _authService.getProfile();
   }
 
-  Future<void> _logout() async {
+  Future<void> _goToLogin() async {
     await _authService.logout();
     if (!mounted) return;
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => LoginScreen(authService: _authService)),
+      MaterialPageRoute(
+        builder: (_) => LoginScreen(authService: _authService),
+      ),
+    );
+  }
+
+  Future<void> _handleLogout() async {
+    if (_isLoggingOut) return;
+    setState(() => _isLoggingOut = true);
+    await _authService.logout();
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => LoginScreen(authService: _authService),
+      ),
     );
   }
 
@@ -38,9 +54,9 @@ class _HomeScreenState extends State<HomeScreen> {
         title: const Text('Perfil institucional'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.logout),
             tooltip: 'Cerrar sesion',
-            onPressed: _logout,
+            onPressed: _isLoggingOut ? null : _handleLogout,
+            icon: const Icon(Icons.logout),
           ),
         ],
       ),
@@ -50,23 +66,24 @@ class _HomeScreenState extends State<HomeScreen> {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
+
           if (snapshot.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
+            return Padding(
+              padding: const EdgeInsets.all(24),
+              child: Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('${snapshot.error}'),
-                    const SizedBox(height: 12),
-                    ElevatedButton(
-                      onPressed: () {
-                        Navigator.of(context).pushReplacement(
-                          MaterialPageRoute(
-                            builder: (_) => LoginScreen(authService: _authService),
-                          ),
-                        );
-                      },
+                    Text(
+                      snapshot.error.toString(),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: _goToLogin,
                       child: const Text('Volver a iniciar sesion'),
                     ),
                   ],
@@ -75,19 +92,20 @@ class _HomeScreenState extends State<HomeScreen> {
             );
           }
 
-          final user = snapshot.data!;
+          final profile = snapshot.data!;
           return Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Hola, ${user.firstName} ${user.lastName}',
+                  'Hola, ${profile.firstName} ${profile.lastName}',
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
-                const SizedBox(height: 8),
-                Text('Correo: ${user.email}'),
-                Text('Usuario: ${user.username}'),
+                const SizedBox(height: 12),
+                Text('Correo: ${profile.email}'),
+                const SizedBox(height: 6),
+                Text('Usuario: ${profile.username}'),
               ],
             ),
           );

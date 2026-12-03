@@ -4,13 +4,13 @@ part 'token_pair.g.dart';
 
 @JsonSerializable()
 class TokenPair {
-  final String accessToken;
-  final String refreshToken;
-
-  TokenPair({
+  const TokenPair({
     required this.accessToken,
     required this.refreshToken,
   });
+
+  final String accessToken;
+  final String refreshToken;
 
   factory TokenPair.fromJson(Map<String, dynamic> json) =>
       _$TokenPairFromJson(json);
